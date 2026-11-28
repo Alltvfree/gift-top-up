@@ -22,6 +22,7 @@ class FakeMT5:
     DEAL_TYPE_BUY, DEAL_TYPE_SELL, DEAL_TYPE_BALANCE = 0, 1, 2
     DEAL_ENTRY_IN, DEAL_ENTRY_OUT, DEAL_ENTRY_INOUT, DEAL_ENTRY_OUT_BY = 0, 1, 2, 3
     DEAL_REASON_CLIENT, DEAL_REASON_MOBILE, DEAL_REASON_WEB, DEAL_REASON_EXPERT, DEAL_REASON_SL, DEAL_REASON_TP, DEAL_REASON_SO = 0, 1, 2, 3, 4, 5, 6
+    COPY_TICKS_ALL = -1
     TRADE_RETCODE_PLACED, TRADE_RETCODE_DONE = 10008, 10009
 
     _TF_MINUTES = {1: 1, 5: 5, 15: 15, 30: 30, 16385: 60, 16388: 240, 16408: 1440}
@@ -42,6 +43,8 @@ class FakeMT5:
         self.rates_calls: list[tuple] = []
         self._tickets = itertools.count(9001)
         self.initialized = False
+        self.tick_log: list[tuple] = []        # (time_msc, bid, ask, last, volume, flags)
+        self.book_levels: list = []            # set to enable market depth
 
     # --- connection ---
     def initialize(self, **kwargs):
@@ -130,3 +133,18 @@ class FakeMT5:
         ticket = self.positions[-1].ticket if self.positions else 0
         return NS(retcode=self.TRADE_RETCODE_DONE, comment="Request executed", price=request.get("price", 0.0),
                   volume=request.get("volume", 0.0), deal=ticket + 100, order=ticket)
+
+    # --- ticks and depth (read-only) ---
+    def copy_ticks_from(self, symbol, date_from, count, flags):
+        rows = [t for t in self.tick_log if t[0] >= int(date_from) * 1000][: int(count)]
+        out = np.zeros(len(rows), dtype=[("time", "i8"), ("bid", "f8"), ("ask", "f8"), ("last", "f8"), ("volume", "u8"),
+                                         ("time_msc", "i8"), ("flags", "u4"), ("volume_real", "f8")])
+        for i, (msc, bid, ask, last, vol, fl) in enumerate(rows):
+            out[i] = (msc // 1000, bid, ask, last, vol, msc, fl, 0.0)
+        return out
+
+    def market_book_add(self, symbol):
+        return bool(self.book_levels)
+
+    def market_book_get(self, symbol):
+        return tuple(self.book_levels) if self.book_levels else None

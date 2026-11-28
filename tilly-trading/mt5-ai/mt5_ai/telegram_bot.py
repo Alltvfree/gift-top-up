@@ -43,6 +43,7 @@ PLAN_USAGE = ("Usage: /plan buy|sell [SYMBOL] sl PRICE tp PRICE [risk PCT] [hold
               "Example: /plan buy XAUUSDm sl 3880 tp 3890 hold 90 tags style:scalp")
 HELP = ("Commands:\n"
         "/status  account, mode, limits\n"
+        "/record start|stop|status|report [SYMBOL]  read-only tick recorder and scalp-reality report (never trades)\n"
         "/quote [SYMBOL]  live price\n"
         "/panel  live panel: price, today, open trades with Close / Breakeven buttons\n"
         "/ticket  show the latest waiting ticket again\n"
@@ -181,7 +182,8 @@ def parse_plan(args: list[str], default_symbol: str) -> dict | str:
 class BotHandler:
     def __init__(self, service, allowed_ids, *, symbol: str = "XAUUSDm", llm: Callable[[str, str], str] | None = None,
                  clock: Callable[[], float] = time.time, quick_hold: int = 300, quick_rr: float = 2.0, quick_stop: float | None = None,
-                 block_flags: int = 0, quick_spread_mult: float = 15.0):
+                 block_flags: int = 0, quick_spread_mult: float = 15.0, recorder=None):
+        self.recorder = recorder
         self.svc, self.allowed, self.symbol, self.llm, self.clock = service, frozenset(allowed_ids), symbol, llm, clock
         self.quick_hold, self.quick_rr, self.quick_stop = quick_hold, quick_rr, quick_stop
         self._last_llm = 0.0
@@ -194,6 +196,28 @@ class BotHandler:
         self._budget_warned_day: str | None = None
         self.lock = threading.RLock()                       # the bot thread and the automation API share this handler
         self.outbox: "queue.Queue[tuple[str, str | None]]" = queue.Queue(maxsize=50)   # messages other code wants sent to the user
+
+    def _record(self, args: list[str]) -> str:
+        from .tick_recorder import format_report, scalp_reality, tick_window_stats
+
+        rec, sub = self.recorder, (args[0].lower() if args else "status")
+        if rec is None:
+            return "The tick recorder is not set up. Set MT5_AI_RECORD_SYMBOLS (e.g. XAUUSDm,BTCUSDm) on this machine and restart the bot."
+        if sub == "start":
+            rec.start()
+            return "Recording ticks (read-only, no orders). Let it run a few hours, then /record report."
+        if sub == "stop":
+            rec.stop()
+            return "Recording stopped."
+        if sub == "report":
+            sym = args[1] if len(args) > 1 else rec.symbols[0]
+            rows = rec.store.window(sym)
+            return format_report(tick_window_stats(rows), scalp_reality(rows), sym)
+        st = rec.status()
+        lines = [f"Recorder {'RUNNING' if st['running'] else 'stopped'}" + (f" (last error: {st['last_error']})" if st["last_error"] else "")]
+        for sym, d in st["symbols"].items():
+            lines.append(f"{sym}: {d['ticks']} ticks" + (" STALE FEED" if d["stale"] else "") + f", depth {d['depth']}, events {d['events'] or 'none'}")
+        return "\n".join(lines)
 
     def push(self, text: str, ticket_id: str | None = None) -> bool:
         """Queue a message for every allowed user (a ticket gets its Approve / Reject buttons). False if the queue is full."""
@@ -274,6 +298,8 @@ class BotHandler:
                  f"Today: {today['realized_pnl_all_strategies']:+.2f}   loss budget left {today['loss_budget_left']:.2f}   trades left {today['trades_left_today']}"]
         rows = [[{"text": "\U0001F7E2 BUY", "callback_data": "qk:BUY"}, {"text": "\U0001F534 SELL", "callback_data": "qk:SELL"}],
                 [{"text": "\U0001F504 Refresh", "callback_data": "rf"}]]
+        if self.recorder is not None:
+            lines.append("Recorder: " + ("RUNNING" if self.recorder.running else "stopped"))
         if not cards["positions"]:
             lines.append("No open trades.")
         for c in cards["positions"]:
@@ -371,6 +397,8 @@ class BotHandler:
                 return "Usage: /close POSITION_NUMBER (see /positions)"
             r = self.svc.close_position(int(args[0]))
             return "Closed." if r.get("closed") else f"Not closed: {r.get('broker') or r}"
+        if cmd == "/record":
+            return self._record(args)
         if cmd == "/halt":
             return "TRADING HALTED. " + self.svc.halt_trading("halted from Telegram")["resume"]
         if cmd == "/journal":
@@ -584,7 +612,18 @@ def main() -> None:
             raise SystemExit(f"AI chat is enabled but {KEY_ENV[s.provider]} is not set on this machine.")
         provider, model, key = s.provider, s.model, s.llm_key
         llm = lambda system, user: complete(provider, model, system, user, api_key=key)  # noqa: E731
-    handler = BotHandler(make_service(), s.allowed_ids, symbol=s.symbol, llm=llm,
+    service = make_service()
+    recorder = None
+    syms = [x.strip() for x in (os.environ.get("MT5_AI_RECORD_SYMBOLS") or "").split(",") if x.strip()]
+    if syms:
+        from .tick_recorder import TickRecorder, TickStore
+
+        store = TickStore(os.environ.get("MT5_AI_RECORD_DB") or "ticks.sqlite")
+        store.prune(int(os.environ.get("MT5_AI_RECORD_KEEP_DAYS") or 14))
+        recorder = TickRecorder(service.broker, store, syms)
+        recorder.start()
+        print(f"tick recorder running for {', '.join(syms)} (read-only)", flush=True)
+    handler = BotHandler(service, s.allowed_ids, recorder=recorder, symbol=s.symbol, llm=llm,
                       quick_hold=s.quick_hold, quick_rr=s.quick_rr, quick_stop=s.quick_stop, block_flags=s.block_flags, quick_spread_mult=s.quick_spread_mult)
     if (os.environ.get("MT5_AI_API_TOKEN") or "").strip():
         from .automation_api import start_in_thread

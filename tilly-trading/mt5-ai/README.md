@@ -134,3 +134,12 @@ target = rr x stop, exit timer = hold seconds. Override per tap with `/buy stop 
 A local, token-protected API inside the bot lets n8n read the account, send reports and create tickets (which still need Approve in
 Telegram). It has no endpoint that places, closes or modifies an order. Starter workflows: daily report, weekly AI journal review, veto-only
 AI risk reviewer. See `n8n/README.md`.
+
+## Tick recorder and scalp-reality report (read-only)
+
+Phase 1 of the fast-scalper design, as an option in the bot. It records real ticks (millisecond time, bid, ask) to a local SQLite file, logs data problems (gaps, stale feed, out-of-order ticks, bad quotes, write errors) and answers one question: *does price move enough within seconds to beat the spread you actually pay?* It never places or changes an order, and there is no fast-scalping EA here.
+
+- Turn on: `setx MT5_AI_RECORD_SYMBOLS "XAUUSDm,BTCUSDm"` (optional `MT5_AI_RECORD_DB`, `MT5_AI_RECORD_KEEP_DAYS`, default 14), restart the bot.
+- Telegram: `/record start|stop|status|report [SYMBOL]`. Let it run several hours across a busy session before trusting a report.
+- The report scores "follow" and "fade" of the last 3 s of movement at 2/5/10/20/30 s holds, entering at ask and leaving at bid, with non-overlapping samples and a raised significance bar because 10 combinations are tried. Expect "NO EDGE": that is the honest default.
+- Depth is stored only if the broker really provides it (most MT5 gold feeds do not); otherwise it says "unavailable".

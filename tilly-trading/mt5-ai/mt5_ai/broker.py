@@ -123,6 +123,28 @@ class Mt5Broker:
         return df[["time", "open", "high", "low", "close", "tick_volume", "spread"]]
 
     # --- positions, orders, history ---------------------------------------
+    def ticks_since(self, symbol: str, from_epoch_s: float, count: int = 20000) -> list[dict]:
+        """Every tick (with millisecond timestamps) from the given server-epoch second onward. Read-only."""
+        with self._lock:
+            self._select(symbol)
+            arr = self.mt5.copy_ticks_from(symbol, int(from_epoch_s), int(count), self.mt5.COPY_TICKS_ALL)
+        if arr is None or len(arr) == 0:
+            return []
+        f = lambda name: arr[name].tolist()  # noqa: E731
+        return [{"time_msc": int(t), "bid": float(b), "ask": float(a), "last": float(l), "volume": int(v), "flags": int(fl)}
+                for t, b, a, l, v, fl in zip(f("time_msc"), f("bid"), f("ask"), f("last"), f("volume"), f("flags"))]
+
+    def depth(self, symbol: str) -> list[dict] | None:
+        """The broker's own market depth for the symbol, or None if it does not provide any. Never fabricated."""
+        with self._lock:
+            self._select(symbol)
+            if not self.mt5.market_book_add(symbol):
+                return None
+            book = self.mt5.market_book_get(symbol)
+        if not book:
+            return None
+        return [{"type": int(b.type), "price": float(b.price), "volume": float(b.volume)} for b in book]
+
     def positions(self) -> list[dict]:
         with self._lock:
             rows = self.mt5.positions_get() or ()
