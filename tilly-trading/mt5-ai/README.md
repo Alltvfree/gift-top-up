@@ -143,3 +143,7 @@ Phase 1 of the fast-scalper design, as an option in the bot. It records real tic
 - Telegram: `/record start|stop|status|report [SYMBOL]`. Let it run several hours across a busy session before trusting a report.
 - The report scores "follow" and "fade" of the last 3 s of movement at 2/5/10/20/30 s holds, entering at ask and leaving at bid, with non-overlapping samples and a raised significance bar because 10 combinations are tried. Expect "NO EDGE": that is the honest default.
 - Depth is stored only if the broker really provides it (most MT5 gold feeds do not); otherwise it says "unavailable".
+
+## Readings checklist (information only, easy to remove)
+
+`/readings [SYMBOL]` in Telegram lists plain facts about recent price (1h trend, support/resistance, momentum, EMA 50/200, RSI, session, price at level) and how many point up or down. It is **not** a signal and has no proven edge. Every call is logged to `readings.jsonl`; `/readings score` checks the logged BUY/SELL leans against real ticks 5 and 15 minutes later, net of spread, and says plainly if it loses. Switch it off with `MT5_AI_READINGS=off`, or delete `mt5_ai/readings.py` and its two hooks.

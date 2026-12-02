@@ -385,6 +385,22 @@ class Mt5Service:
         return assess(side, entry, sl, tp, m5=m5, m15=self.broker.rates(spec.symbol, "M15", 60), h1=self.broker.rates(spec.symbol, "H1", 80),
                       spread_price=tk["ask"] - tk["bid"], typical_spread_price=typical, server_hour=tk["time"].hour)
 
+    def readings(self, symbol: str, log: bool = True) -> dict:
+        """Informational checklist of recent price facts (see readings.py). Read-only; logged for later scoring."""
+        from .readings import log_reading, readings
+
+        spec, tk = self.broker.spec(symbol), self.broker.tick(symbol)
+        mid = (tk["bid"] + tk["ask"]) / 2
+        r = readings(h1=self.broker.rates(spec.symbol, "H1", 250), m5=self.broker.rates(spec.symbol, "M5", 60), price=mid, server_hour=tk["time"].hour)
+        if log:
+            log_reading(Path(self.s.state_dir) / "readings.jsonl", spec.symbol, mid, tk["bid"], tk["ask"], r)
+        return r
+
+    def score_readings(self, symbol: str | None = None) -> dict:
+        from .readings import score_readings
+
+        return score_readings(Path(self.s.state_dir) / "readings.jsonl", self.broker)
+
     def journal_review(self, days: int = 120) -> dict:
         """How the trades this server placed actually ended, in R, overall and by tag."""
         from .journal import placed_trades, read_events, review

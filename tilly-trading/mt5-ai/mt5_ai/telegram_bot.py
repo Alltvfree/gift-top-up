@@ -43,6 +43,7 @@ PLAN_USAGE = ("Usage: /plan buy|sell [SYMBOL] sl PRICE tp PRICE [risk PCT] [hold
               "Example: /plan buy XAUUSDm sl 3880 tp 3890 hold 90 tags style:scalp")
 HELP = ("Commands:\n"
         "/status  account, mode, limits\n"
+        "/readings [SYMBOL|score]  checklist of recent price facts (information only, logged and scored)\n"
         "/record start|stop|status|report [SYMBOL]  read-only tick recorder and scalp-reality report (never trades)\n"
         "/quote [SYMBOL]  live price\n"
         "/panel  live panel: price, today, open trades with Close / Breakeven buttons\n"
@@ -397,6 +398,17 @@ class BotHandler:
                 return "Usage: /close POSITION_NUMBER (see /positions)"
             r = self.svc.close_position(int(args[0]))
             return "Closed." if r.get("closed") else f"Not closed: {r.get('broker') or r}"
+        if cmd == "/readings":
+            if (os.environ.get("MT5_AI_READINGS") or "").lower() == "off":
+                return "Readings are switched off (MT5_AI_READINGS=off)."
+            if args and args[0].lower() == "score":
+                sc = self.svc.score_readings()
+                return "\n".join(f"after {h // 60} min: {v['verdict']}" + (f" (n={v['n']}, win {v['win_rate'] * 100:.0f}%, z={v['z']:+.1f})" if "z" in v else "")
+                                 for h, v in sc.items())
+            from .readings import format_readings
+
+            sym = args[0] if args else self.symbol
+            return format_readings(sym, self.svc.readings(sym))
         if cmd == "/record":
             return self._record(args)
         if cmd == "/halt":
