@@ -80,6 +80,11 @@ def build_server(service: Mt5Service) -> FastMCP:
         return await run(service.trade_context, symbol, side, sl, tp)
 
     @mcp.tool(annotations=_READ)
+    async def market_readings(symbol: str) -> dict:
+        """A checklist of plain facts about recent price (1h trend, support/resistance, momentum, EMA 50/200, RSI, session, price at level) and how many point up or down. Information only: the lean has no proven edge, so say that, explain the readings in plain words, and never present it as a prediction or a reason to trade. Each call is logged so the person can later score it."""
+        return await run(service.readings, symbol)
+
+    @mcp.tool(annotations=_READ)
     async def position_cards() -> dict:
         """Every open position this server opened, with live profit/loss, how many R it is up or down, its exit-timer seconds left, and whether its stop can be moved to breakeven. Positions opened any other way are only counted, never managed."""
         return await run(service.position_cards)

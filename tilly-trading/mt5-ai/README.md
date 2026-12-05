@@ -147,3 +147,7 @@ Phase 1 of the fast-scalper design, as an option in the bot. It records real tic
 ## Readings checklist (information only, easy to remove)
 
 `/readings [SYMBOL]` in Telegram lists plain facts about recent price (1h trend, support/resistance, momentum, EMA 50/200, RSI, session, price at level) and how many point up or down. It is **not** a signal and has no proven edge. Every call is logged to `readings.jsonl`; `/readings score` checks the logged BUY/SELL leans against real ticks 5 and 15 minutes later, net of spread, and says plainly if it loses. Switch it off with `MT5_AI_READINGS=off`, or delete `mt5_ai/readings.py` and its two hooks.
+
+## New Windows 11 laptop (one installer) and Claude Desktop
+
+`setup_new_laptop.ps1` (built as a hash-verified installer) sets up everything on a clean machine: Python 3.12 (via winget if missing), `C:\mt5-ai` with its own virtual environment, the dependencies, the Claude Desktop connection (`connect_claude_desktop.py --create --no-kronos`) and a read-only health check (`python -m mt5_ai.doctor`). You still install MetaTrader 5 from your broker and Claude Desktop from claude.ai/download yourself, and log in to a DEMO account. In Claude Desktop, ask it to run `market_readings` for XAUUSDm or BTCUSDm; Claude explains the readings but cannot place anything without your approval.

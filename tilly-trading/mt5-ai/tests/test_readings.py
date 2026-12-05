@@ -59,3 +59,12 @@ def test_off_switch(tmp_path, monkeypatch):
     monkeypatch.setenv("MT5_AI_READINGS", "off")
     svc = Mt5Service(Mt5Broker(FakeMT5()), Settings(state_dir=tmp_path))
     assert "switched off" in BotHandler(svc, {1}, symbol="XAUUSD").handle(1, "/readings")
+
+
+def test_ai_comment_is_attached_and_cannot_trade(tmp_path):
+    mt5 = FakeMT5()
+    svc = Mt5Service(Mt5Broker(mt5), Settings(state_dir=tmp_path))
+    seen = []
+    b = BotHandler(svc, {1}, symbol="XAUUSD", llm=lambda s, u: seen.append(s) or "Trend and EMA agree. Not a prediction.")
+    out = b.handle(1, "/readings ai")
+    assert "AI comment:" in out and "Not a prediction" in out and "Never propose a trade" in seen[0] and not mt5.sent

@@ -148,3 +148,6 @@ class FakeMT5:
 
     def market_book_get(self, symbol):
         return tuple(self.book_levels) if self.book_levels else None
+
+    def terminal_info(self):
+        return NS(trade_allowed=True)

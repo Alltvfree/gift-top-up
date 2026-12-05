@@ -36,6 +36,8 @@ import httpx
 
 from .llm import DEFAULT_MODELS, KEY_ENV, PROVIDERS, LLMError, complete
 
+READINGS_PROMPT = ("You explain a checklist of price readings to a trader in 4 short sentences. Say which readings agree and which conflict, "
+                   "and that readings are not a prediction. Never propose a trade, direction, size, stop or target.")
 MAX_MESSAGE = 3800
 POLL_SECONDS = 8        # long-poll length: also how quickly a closed-trade alert can arrive
 ALERT_EVERY = 8.0
@@ -43,7 +45,7 @@ PLAN_USAGE = ("Usage: /plan buy|sell [SYMBOL] sl PRICE tp PRICE [risk PCT] [hold
               "Example: /plan buy XAUUSDm sl 3880 tp 3890 hold 90 tags style:scalp")
 HELP = ("Commands:\n"
         "/status  account, mode, limits\n"
-        "/readings [SYMBOL|score]  checklist of recent price facts (information only, logged and scored)\n"
+        "/readings [SYMBOL|ai|score]  checklist of recent price facts (information only, logged and scored)\n"
         "/record start|stop|status|report [SYMBOL]  read-only tick recorder and scalp-reality report (never trades)\n"
         "/quote [SYMBOL]  live price\n"
         "/panel  live panel: price, today, open trades with Close / Breakeven buttons\n"
@@ -407,8 +409,18 @@ class BotHandler:
                                  for h, v in sc.items())
             from .readings import format_readings
 
-            sym = args[0] if args else self.symbol
-            return format_readings(sym, self.svc.readings(sym))
+            ai = bool(args) and args[0].lower() == "ai"
+            sym = args[1] if ai and len(args) > 1 else (args[0] if args and not ai else self.symbol)
+            r = self.svc.readings(sym)
+            text = format_readings(sym, r)
+            if ai:
+                if self.llm is None:
+                    return text + "\n\n(AI comment unavailable: AI chat is not set up.)"
+                try:
+                    text += "\n\nAI comment:\n" + self.llm(READINGS_PROMPT, json.dumps(r["items"], default=str)).strip()[:1500]
+                except LLMError as exc:
+                    text += f"\n\nAI unavailable: {exc}"
+            return text
         if cmd == "/record":
             return self._record(args)
         if cmd == "/halt":
