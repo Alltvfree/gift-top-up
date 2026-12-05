@@ -32,3 +32,18 @@ def test_connect_creates_config_without_kronos_and_keeps_other_servers(tmp_path,
     cd.main()
     d = json.loads(cfg.read_text())["mcpServers"]
     assert set(d) == {"other", "mt5"}
+
+
+def test_existing_mt5_entry_keeps_users_own_env(tmp_path):
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps({"mcpServers": {"mt5": {"command": "old", "args": [], "env": {"MT5_AI_MAX_DAILY_LOSS_PCT": "9.0", "MT5_AI_MAX_RISK_PCT": "0.5"}}}}))
+    cd.merge(str(cfg), cd.server_entry("new.exe", "H", None, "XAUUSD*"))
+    e = json.loads(cfg.read_text())["mcpServers"]["mt5"]
+    assert e["command"] == "new.exe" and e["env"]["MT5_AI_MAX_DAILY_LOSS_PCT"] == "9.0" and e["env"]["MT5_AI_MAX_RISK_PCT"] == "0.5"
+
+
+def test_finds_config_in_a_differently_named_claude_folder(tmp_path):
+    f = tmp_path / "Claude-Data" / "x" / "claude_desktop_config.json"
+    f.parent.mkdir(parents=True)
+    f.write_text("{}")
+    assert str(f) in cd.candidate_paths({"APPDATA": str(tmp_path)})

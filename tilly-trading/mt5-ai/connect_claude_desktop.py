@@ -20,6 +20,7 @@ def candidate_paths(env=os.environ) -> list[str]:
     out = []
     if env.get("APPDATA"):
         out.append(os.path.join(env["APPDATA"], "Claude", "claude_desktop_config.json"))
+        out += sorted(glob.glob(os.path.join(env["APPDATA"], "Claude*", "**", "claude_desktop_config.json"), recursive=True))
     if env.get("LOCALAPPDATA"):  # Microsoft Store build keeps its config in a package folder
         out += glob.glob(os.path.join(env["LOCALAPPDATA"], "Packages", "Claude_*", "LocalCache", "Roaming", "Claude", "claude_desktop_config.json"))
     return out
@@ -43,7 +44,14 @@ def merge(path: str, entry: dict) -> str | None:
         data = json.loads(text) if text else {}
         if not isinstance(data, dict):
             raise SystemExit(f"{path} is not a JSON object; left untouched (backup at {backup}).")
-    data.setdefault("mcpServers", {})["mt5"] = entry
+    servers = data.setdefault("mcpServers", {})
+    old = servers.get("mt5")
+    if isinstance(old, dict) and isinstance(old.get("env"), dict):
+        entry = {**entry, "env": {**old["env"], **entry["env"]}}      # keep the person's own limits and paths; refresh the rest
+        for k in ("MT5_AI_SYMBOLS", "MT5_AI_MAX_RISK_PCT"):
+            if k in old["env"]:
+                entry["env"][k] = old["env"][k]
+    servers["mt5"] = entry
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
