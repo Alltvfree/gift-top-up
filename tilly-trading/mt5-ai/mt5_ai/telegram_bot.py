@@ -45,6 +45,7 @@ PLAN_USAGE = ("Usage: /plan buy|sell [SYMBOL] sl PRICE tp PRICE [risk PCT] [hold
               "Example: /plan buy XAUUSDm sl 3880 tp 3890 hold 90 tags style:scalp")
 HELP = ("Commands:\n"
         "/status  account, mode, limits\n"
+        "/bestshot  the AI checks the market and gives its single best idea (or NO TRADE); it becomes a ticket you approve\n"
         "/readings [SYMBOL|ai|score]  checklist of recent price facts (information only, logged and scored)\n"
         "/record start|stop|status|report [SYMBOL]  read-only tick recorder and scalp-reality report (never trades)\n"
         "/quote [SYMBOL]  live price\n"
@@ -70,6 +71,14 @@ SYSTEM_PROMPT = (
     "The stop must be on the losing side and the target at least 1.5 times the stop distance. "
     "You cannot place orders; the person must confirm separately. Never ask for passwords or keys.")
 
+BESTSHOT_PROMPT = (
+    "You are a cautious trading assistant for a DEMO MetaTrader 5 account. You get live readings, quotes and recent candles for one or "
+    "more symbols. Pick the SINGLE best trade setup available right now, or say NO TRADE if nothing is clean (that is a good answer). "
+    "Rules: use only the data given; explain in at most 5 short sentences; state what would make the idea wrong; say plainly that the "
+    "readings have no proven edge and this is a best guess, not a prediction. A clean setup means the 1h trend, momentum and level agree, "
+    "the stop sits beyond the recent swing (not inside normal M15 noise) and the target is at least 1.5 times the stop distance. "
+    "If you choose a trade end with exactly one line: PLAN BUY|SELL <symbol> SL <price> TP <price> [HOLD <seconds>] TAGS source:bestshot. "
+    "You cannot place orders; the person must approve. Never ask for passwords or keys.")
 _PLAN_LINE = re.compile(r"^\s*PLAN\s+(BUY|SELL)\s+(\S+)\s+SL\s+([0-9.]+)\s+TP\s+([0-9.]+)(?:\s+HOLD\s+(\d+))?(?:\s+TAGS\s+(\S+))?\s*$",
                         re.IGNORECASE | re.MULTILINE)
 
@@ -400,6 +409,8 @@ class BotHandler:
                 return "Usage: /close POSITION_NUMBER (see /positions)"
             r = self.svc.close_position(int(args[0]))
             return "Closed." if r.get("closed") else f"Not closed: {r.get('broker') or r}"
+        if cmd == "/bestshot":
+            return self._bestshot()
         if cmd == "/readings":
             if (os.environ.get("MT5_AI_READINGS") or "").lower() == "off":
                 return "Readings are switched off (MT5_AI_READINGS=off)."
@@ -512,13 +523,37 @@ class BotHandler:
             reply = self.llm(SYSTEM_PROMPT, f"SNAPSHOT:\n{json.dumps(snap, default=str)}\n\nQUESTION:\n{question[:1500]}")
         except LLMError as exc:
             return f"AI unavailable: {exc}"
+        return self._llm_plan(reply, "proposed by AI chat")
+
+    def _llm_plan(self, reply: str, note: str) -> str:
         m = _PLAN_LINE.search(reply)
         text = _PLAN_LINE.sub("", reply).strip()
         if not m:
             return text or "(no answer)"
         side, sym, sl, tp, hold, tags = m.groups()
         return (text + "\n\nThe AI proposed a trade. Checking it against the risk rules:\n"
-                + self._prepare(sym, side.upper(), float(sl), float(tp), None, "proposed by AI chat", tags or "", int(hold or 0)))
+                + self._prepare(sym, side.upper(), float(sl), float(tp), None, note, tags or "", int(hold or 0)))
+
+    def _bestshot(self) -> str:
+        if self.llm is None:
+            return "Best shot needs AI chat. Set MT5_AI_LLM_PROVIDER and its key on this machine (see the README), or ask Claude Desktop to run market_readings and propose a plan."
+        now = self.clock()
+        if now - self._last_llm < 3:
+            return "One moment - please wait a few seconds between requests."
+        self._last_llm = now
+        syms = [x.strip() for x in (os.environ.get("MT5_AI_BESTSHOT_SYMBOLS") or self.symbol).split(",") if x.strip()][:3]
+        snap = {"today": self.svc.todays_summary(self.symbol), "open_positions": self.svc.position_cards()["positions"], "symbols": {}}
+        for sym in syms:
+            try:
+                snap["symbols"][sym] = {"quote": self.svc.get_quote(sym), "readings": self.svc.readings(sym)["items"],
+                                        "m15_candles_oldest_first": self.svc.get_candles(sym, "M15", 24)["rows"]}
+            except Exception as exc:  # noqa: BLE001 - one bad symbol must not block the others
+                snap["symbols"][sym] = {"error": type(exc).__name__}
+        try:
+            reply = self.llm(BESTSHOT_PROMPT, f"SNAPSHOT:\n{json.dumps(snap, default=str)}")
+        except LLMError as exc:
+            return f"AI unavailable: {exc}"
+        return self._llm_plan(reply, "best shot")
 
 
 # --------------------------------------------------------------------------- Telegram transport

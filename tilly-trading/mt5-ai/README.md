@@ -23,6 +23,7 @@ mt5-plan-trade   stop + target first, odds replay, prepare_trade -> sized lots, 
                  -> PASS + single-use ticket   or   BLOCK + every reason
 you           read the ticket, type an explicit yes for THAT ticket
 mt5-execute   place_prepared_trade -> re-checks fresh prices and limits -> Claude's Allow/Deny card -> order
+mt5-best-shot  check the market, one best idea or NO TRADE, then a ticket you approve
 mt5-review    positions, tighten-only stops, close, daily summary, kill switch
 ```
 

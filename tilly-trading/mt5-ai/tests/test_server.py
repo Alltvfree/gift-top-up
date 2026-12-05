@@ -69,7 +69,7 @@ def test_skills_are_well_formed_and_name_the_real_order_tools():
 
     skills = Path(__file__).resolve().parent.parent / "skills"
     folders = sorted(p for p in skills.iterdir() if p.is_dir())
-    assert [p.name for p in folders] == ["mt5-analyze", "mt5-execute", "mt5-plan-trade", "mt5-review", "mt5-setup"]
+    assert [p.name for p in folders] == ["mt5-analyze", "mt5-best-shot", "mt5-execute", "mt5-plan-trade", "mt5-review", "mt5-setup"]
     for folder in folders:
         text = (folder / "SKILL.md").read_text()
         front = re.match(r"---\nname: (.+)\ndescription: >-\n((?:  .+\n)+)---\n", text)

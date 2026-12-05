@@ -68,3 +68,22 @@ def test_ai_comment_is_attached_and_cannot_trade(tmp_path):
     b = BotHandler(svc, {1}, symbol="XAUUSD", llm=lambda s, u: seen.append(s) or "Trend and EMA agree. Not a prediction.")
     out = b.handle(1, "/readings ai")
     assert "AI comment:" in out and "Not a prediction" in out and "Never propose a trade" in seen[0] and not mt5.sent
+
+
+def test_bestshot_makes_a_ticket_through_the_risk_rules_and_never_places(tmp_path):
+    mt5 = FakeMT5()
+    svc = Mt5Service(Mt5Broker(mt5), Settings(state_dir=tmp_path, max_trades_per_day=50, max_open_positions=50))
+    seen = []
+    reply = "Trend and momentum agree. Wrong if 4990 breaks. No proven edge; best guess.\nPLAN BUY XAUUSD SL 4990 TP 5030 TAGS source:bestshot"
+    b = BotHandler(svc, {1}, symbol="XAUUSD", llm=lambda s, u: seen.append(u) or reply)
+    out = b.handle(1, "/bestshot")
+    assert "Best guess" in out or "best guess" in out
+    assert "readings" in seen[0] and "m15_candles_oldest_first" in seen[0] and not mt5.sent   # a ticket is waiting, nothing placed
+
+
+def test_bestshot_no_trade_and_no_ai(tmp_path):
+    mt5 = FakeMT5()
+    svc = Mt5Service(Mt5Broker(mt5), Settings(state_dir=tmp_path))
+    assert "needs AI chat" in BotHandler(svc, {1}, symbol="XAUUSD").handle(1, "/bestshot")
+    b = BotHandler(svc, {1}, symbol="XAUUSD", llm=lambda s, u: "NO TRADE: trend and level conflict.")
+    assert b.handle(1, "/bestshot").startswith("NO TRADE") and not mt5.sent
