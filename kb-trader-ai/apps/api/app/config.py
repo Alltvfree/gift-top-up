@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 20
+    session_hours: int = 12  # absolute session lifetime; the access token is refreshed inside it
     web_origin: str = "http://localhost:3000"
     trading_mode: str = "demo"
     live_trading_enabled: bool = False

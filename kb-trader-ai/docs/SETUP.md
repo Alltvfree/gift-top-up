@@ -66,6 +66,25 @@ cd apps/market && pip install -r requirements.txt -r requirements-dev.txt && pyt
 cd apps/web    && npm ci && npm run build
 ```
 
+### Account security
+Open **Security** on the dashboard to:
+- **Turn on two-factor** (recommended): scan the QR code with an authenticator app, enter the 6-digit code, and **save the 8 recovery codes** (shown once; each works one time).
+- **Change password** (signs out your other devices) or **sign out of all devices**.
+
+Sessions last at most 12 hours; while the dashboard is open the sign-in is renewed in the background, and an idle browser is signed out after about 20 minutes. Signing out revokes the session on the server.
+
+**Locked out of two-factor** (lost phone *and* recovery codes), on the VM:
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "update users set mfa_enabled=false, totp_secret_enc=null, recovery_hashes=null where email='\''you@example.com'\'';"'
+```
+**Forgotten password:** use the reset command from the earlier setup steps (`docker compose exec api python -c ...`; see README "Operations").
+**Never change `JWT_SECRET` casually:** it signs everyone out and makes enrolled authenticators undecryptable (so turn off two-factor first, or use the lock-out command above afterwards).
+
+### Verify the install
+```bash
+./scripts/verify-phase1.sh     # read-only; prints PASS / WARN / FAIL for config, containers, services, exposure
+```
+
 ## 3. Deploy on the Ubuntu server (HTTPS)
 
 1. **Firewall** — expose only SSH and web:

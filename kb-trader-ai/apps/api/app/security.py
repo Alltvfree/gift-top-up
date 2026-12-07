@@ -31,13 +31,16 @@ def decode_access_token(token: str) -> dict:
         token,
         settings.jwt_secret,
         algorithms=[settings.jwt_algorithm],
-        options={"require": ["sub", "exp", "iat"]},
+        options={"require": ["sub", "sid", "exp", "iat"]},
     )
 
-def create_access_token(subject: str) -> str:
-    expires = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_minutes)
+def create_access_token(subject: str, session_id: str, session_expires: datetime) -> str:
+    now = datetime.now(timezone.utc)
+    if session_expires.tzinfo is None:  # SQLite returns naive datetimes; Postgres returns aware ones
+        session_expires = session_expires.replace(tzinfo=timezone.utc)
+    expires = min(now + timedelta(minutes=settings.access_token_minutes), session_expires)
     return jwt.encode(
-        {"sub": subject, "iat": datetime.now(timezone.utc), "exp": expires},
+        {"sub": subject, "sid": session_id, "iat": now, "exp": expires},
         settings.jwt_secret,
         algorithm=settings.jwt_algorithm,
     )

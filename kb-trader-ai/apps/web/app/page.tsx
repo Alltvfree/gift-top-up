@@ -26,6 +26,7 @@ export default async function Home() {
       <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",justifyContent:"flex-end"}}>
         <div style={{border:"1px solid #284b3e", color:"#7de0b2", background:"#10271f", borderRadius:30, padding:"9px 14px", fontSize:12, fontWeight:700}}>● DEMO MODE · LIVE DISABLED</div>
         <span style={{fontSize:12,color:"#8f9bb0"}}>{user.email}</span>
+        <a href="/security" className="pill">Security</a>
         <LogoutButton />
       </div>
     </header>

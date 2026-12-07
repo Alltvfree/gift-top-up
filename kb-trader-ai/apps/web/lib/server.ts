@@ -4,7 +4,7 @@ export const API_URL = process.env.API_INTERNAL_URL ?? "http://api:8000";
 export const MARKET_URL = process.env.MARKET_INTERNAL_URL ?? "http://market:8100";
 export const COOKIE = "kbt_token";
 
-export type User = { id: number; email: string; is_active: boolean; is_admin: boolean };
+export type User = { id: number; email: string; is_active: boolean; is_admin: boolean; mfa_enabled: boolean };
 
 export async function getJson(url: string, init: RequestInit = {}, timeoutMs = 4000) {
   const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
@@ -47,4 +47,22 @@ export function clientIp(req: Request): string {
 export function cookieOptions(req: Request, maxAge: number) {
   const secure = (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https";
   return { httpOnly: true, sameSite: "strict" as const, secure, path: "/", maxAge };
+}
+
+export function forgetToken(token: string) { cache.delete(token); }
+
+/** Seconds until the JWT expires. Reads the claim WITHOUT verifying; only used to schedule a refresh. */
+export function secondsLeft(token: string): number {
+  try {
+    const exp = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).exp;
+    return exp - Date.now() / 1000;
+  } catch { return 0; }
+}
+
+/** Swap a token that is about to expire for a fresh one on the same server-side session. */
+export async function refreshToken(token: string): Promise<{ token: string; maxAge: number } | null> {
+  try {
+    const r = await getJson(`${API_URL}/auth/refresh`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    return r.ok ? { token: r.body.access_token, maxAge: r.body.expires_in } : null;
+  } catch { return null; }
 }

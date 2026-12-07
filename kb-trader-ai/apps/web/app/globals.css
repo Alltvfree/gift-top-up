@@ -35,3 +35,5 @@ button.ghost:hover{border-color:#8b7cff}
 .badge.ok{color:#7de0b2;background:#10271f;border-color:#284b3e}
 .badge.warn{color:#ffd28a;background:#2a2112;border-color:#5a4720}
 .banner{margin-top:14px;color:#ffd28a;background:#2a2112;border:1px solid #5a4720;border-radius:10px;padding:10px 12px;font-size:13px}
+.okmsg{color:#7de0b2;background:#10271f;border:1px solid #284b3e;border-radius:10px;padding:10px 12px;font-size:13px}
+.authcard .ghost{justify-self:start}

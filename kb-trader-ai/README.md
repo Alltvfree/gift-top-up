@@ -62,6 +62,26 @@ npm run dev
 - This scaffold does not contain live-trading functionality.
 - Before any future live mode, implement independent risk authorization, broker reconciliation, idempotent order submission, audit trails, kill switch, and formal testing.
 
+## Operations
+Reset a forgotten password (asks for the email and a new password; the password is not echoed):
+```bash
+docker compose exec api python -c "
+import getpass
+from sqlalchemy import select
+from app.db import SessionLocal
+from app.models import User
+from app.security import hash_password
+email = input('Account email: ').strip().lower()
+pw = getpass.getpass('New password (at least 12 characters): ')
+db = SessionLocal(); u = db.scalar(select(User).where(User.email == email))
+if not u: raise SystemExit('No such account.')
+u.password_hash = hash_password(pw); u.is_active = True
+db.commit(); print('Password updated for', u.email)
+"
+docker compose restart api   # also clears any login lockout
+```
+Acceptance check: `./scripts/verify-phase1.sh`. Full guide: `docs/SETUP.md`.
+
 ## Planned services
 `market-data`, `ai-analyst`, `ml-engine`, `signal-engine`, `risk-engine`,
 `execution-engine`, `portfolio-manager`, `backtesting-engine`, `mt5-gateway`,
