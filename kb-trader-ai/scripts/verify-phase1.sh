@@ -25,12 +25,20 @@ for s in postgres redis nats api web market; do
   case "$st" in *Up*unhealthy*|*Restarting*|"") bad "$s: ${st:-not running}";; *) ok "$s:${st}";; esac
 done
 
+# Right after `docker compose up` the API is still migrating and the feed is still connecting,
+# so give each service up to 90 s to answer before judging it.
+wait_http() { for _ in $(seq 1 45); do [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$1")" != "000" ] && return 0; sleep 2; done; return 1; }
+wait_ready() { for _ in $(seq 1 45); do curl -s -m 2 "$1" | grep -q '"status":"ready"' && return 0; sleep 2; done; return 1; }
+
 echo "Services"
 API="127.0.0.1:$(env_get API_PORT)"; [ "$(env_get API_PORT)" ] || API="127.0.0.1:8000"
 MKT="127.0.0.1:$(env_get MARKET_PORT)"; [ "$(env_get MARKET_PORT)" ] || MKT="127.0.0.1:8100"
+wait_ready "http://$API/health/ready"
 r=$(curl -s -m 5 "http://$API/health/ready"); echo "$r" | grep -q '"status":"ready"' && ok "API ready (Postgres + Redis connected)" || bad "API not ready: $r"
+wait_ready "http://$MKT/health/ready"
 r=$(curl -s -m 5 "http://$MKT/health/ready"); echo "$r" | grep -q '"status":"ready"' && ok "market service ready (live feed, fresh quotes, event bus)" || wr "market service not ready: $r"
 WEBP=$(env_get WEB_PORT); WEBP=${WEBP:-3000}
+wait_http "http://127.0.0.1:$WEBP/login"
 c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$WEBP/login"); [ "$c" = "200" ] && ok "web serves the sign-in page" || bad "web /login returned $c"
 c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$WEBP/api/quotes"); [ "$c" = "401" ] && ok "prices endpoint refuses anonymous requests" || bad "/api/quotes returned $c without sign-in (expected 401)"
 docker compose exec -T api alembic current 2>/dev/null | grep -q "0003_sessions_mfa" && ok "database migrations at head (0003)" || bad "database migrations not at head"
