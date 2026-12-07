@@ -42,10 +42,10 @@ curl localhost:8000/health/ready     # API: Postgres + Redis connected
 curl localhost:8100/health/ready     # market service: feed, fresh quotes, event bus
 curl localhost:8100/quotes           # latest BTC/USDT and ETH/USDT quotes
 curl localhost:8100/stats            # counters + receive->cache latency p50/p95/p99
-open http://localhost:3000           # dashboard
+open http://localhost:3000           # sign-in page, then dashboard with live prices
 ```
 
-Create your administrator (the **first** registration becomes admin; afterwards registration needs an admin token):
+Open `http://localhost:3000`. On first run the page asks you to **create the administrator** (the first account becomes admin; afterwards registration is closed). The browser only talks to port 3000; the web app proxies to the API and market service internally, and the price feed requires being signed in. The same thing via `curl`:
 
 ```bash
 curl -X POST localhost:8000/auth/register -H 'content-type: application/json' \
@@ -73,13 +73,12 @@ cd apps/web    && npm ci && npm run build
    sudo ufw default deny incoming && sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
    ```
    Docker publishes ports itself and can bypass UFW, which is why the compose file binds app ports to `127.0.0.1` and never publishes Postgres, Redis or NATS. Do not change that.
-2. **DNS** — point `app.yourdomain.com` and `api.yourdomain.com` at the server.
+2. **DNS** — point `app.yourdomain.com` (and `api.yourdomain.com` if you want the raw API reachable) at the server.
 3. **Edit** `deploy/Caddyfile` with your two hostnames.
 4. **`.env`** — set the public URLs the browser will use:
    ```
    APP_ENV=production              # hides /docs and /openapi.json
    WEB_ORIGIN=https://app.yourdomain.com
-   NEXT_PUBLIC_API_BASE=https://api.yourdomain.com
    ```
 5. **Start**:
    ```bash
@@ -91,6 +90,8 @@ cd apps/web    && npm ci && npm run build
 8. **MT5 gateway (later)** — keep the Windows host on a VPN/private network, not the open internet.
 
 Status of this production path: the compose override is syntactically validated, but certificate issuance needs your real domain, so it has not been exercised end to end.
+
+**Login throttling:** 5 wrong passwords for an account block further sign-in attempts for it for 15 minutes. Without the Caddy setup the throttle is per account (so anyone who can reach port 3000 can lock the admin out for 15 minutes by guessing wrongly; `docker compose restart api` clears it). Behind Caddy it is per client address.
 
 ## 4. Safety defaults you should not weaken
 - `TRADING_MODE=demo`, `LIVE_TRADING_ENABLED=false`, `CRYPTO_FUTURES_ENABLED=false`.

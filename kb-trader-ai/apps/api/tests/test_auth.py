@@ -99,3 +99,35 @@ def test_live_trading_cannot_be_enabled():
     from app.config import Settings
     with pytest.raises(ValidationError):
         Settings(database_url="sqlite://", jwt_secret="z" * 40, live_trading_enabled=True, _env_file=None)
+
+
+def test_setup_status_flips_after_first_user(client):
+    assert client.get("/auth/setup-status").json() == {"needs_setup": True}
+    register(client)
+    assert client.get("/auth/setup-status").json() == {"needs_setup": False}
+
+
+def test_throttle_is_per_forwarded_client_not_per_proxy(client):
+    from fastapi.testclient import TestClient
+    from app.main import app as fastapi_app
+    register(client)
+    client = TestClient(fastapi_app, client=("172.18.0.5", 40000))  # the web container, a private address
+    attacker = {"X-Forwarded-For": "203.0.113.9"}
+    for _ in range(5):
+        client.post("/auth/login", json={"email": "admin@example.com", "password": "wrong-password-123"}, headers=attacker)
+    blocked = client.post("/auth/login", json={"email": "admin@example.com", "password": PW}, headers=attacker)
+    legit = client.post("/auth/login", json={"email": "admin@example.com", "password": PW},
+                        headers={"X-Forwarded-For": "198.51.100.7"})
+    assert blocked.status_code == 429 and legit.status_code == 200
+
+
+def test_forwarded_header_ignored_from_public_peer(client):
+    from fastapi.testclient import TestClient
+    from app.main import app as fastapi_app
+    register(client)
+    c = TestClient(fastapi_app, client=("8.8.8.8", 40000))
+    for i in range(5):  # spoofing a new XFF each time must not dodge the throttle
+        c.post("/auth/login", json={"email": "admin@example.com", "password": "wrong-password-123"},
+               headers={"X-Forwarded-For": f"203.0.113.{i}"})
+    assert c.post("/auth/login", json={"email": "admin@example.com", "password": PW},
+                  headers={"X-Forwarded-For": "203.0.113.200"}).status_code == 429

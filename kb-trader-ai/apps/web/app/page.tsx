@@ -1,3 +1,8 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import PricesPanel from "@/components/PricesPanel";
+import LogoutButton from "@/components/LogoutButton";
+import { COOKIE, currentUser } from "@/lib/server";
 import { Activity, BrainCircuit, ChartNoAxesCombined, ShieldCheck, Wallet, Radio, Server, LockKeyhole } from "lucide-react";
 
 const cards = [
@@ -7,15 +12,24 @@ const cards = [
   { title: "Risk Center", subtitle: "Independent trade authorization", icon: ShieldCheck, state: "Execution locked" }
 ];
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const user = await currentUser((await cookies()).get(COOKIE)?.value);
+  if (!user) redirect("/login");
   return <main style={{maxWidth: 1240, margin: "0 auto", padding: "36px 24px 64px"}}>
-    <header style={{display:"flex", justifyContent:"space-between", alignItems:"center", gap:20, marginBottom:42}}>
+    <header style={{display:"flex", justifyContent:"space-between", alignItems:"center", gap:16, marginBottom:28, flexWrap:"wrap"}}>
       <div>
         <div style={{fontSize:12, letterSpacing:3, color:"#8f9bb0", fontWeight:700}}>KB SYSTEMS</div>
-        <h1 style={{fontSize:30, margin:"7px 0 0", letterSpacing:-1}}>KB Trader <span style={{color:"#8b7cff"}}>AI</span></h1>
+        <h1 style={{whiteSpace:"nowrap", fontSize:30, margin:"7px 0 0", letterSpacing:-1}}>KB Trader <span style={{color:"#8b7cff"}}>AI</span></h1>
       </div>
-      <div style={{border:"1px solid #284b3e", color:"#7de0b2", background:"#10271f", borderRadius:30, padding:"9px 14px", fontSize:12, fontWeight:700}}>● DEMO MODE · LIVE DISABLED</div>
+      <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",justifyContent:"flex-end"}}>
+        <div style={{border:"1px solid #284b3e", color:"#7de0b2", background:"#10271f", borderRadius:30, padding:"9px 14px", fontSize:12, fontWeight:700}}>● DEMO MODE · LIVE DISABLED</div>
+        <span style={{fontSize:12,color:"#8f9bb0"}}>{user.email}</span>
+        <LogoutButton />
+      </div>
     </header>
+    <PricesPanel />
     <section style={{background:"linear-gradient(120deg,#171d35,#111a29 65%,#142b2b)", border:"1px solid #29344a", borderRadius:22, padding:"30px", marginBottom:24}}>
       <div style={{color:"#a99cff", fontSize:12, fontWeight:700, letterSpacing:2}}>TRADING INTELLIGENCE PLATFORM</div>
       <h2 style={{fontSize:34, maxWidth:650, lineHeight:1.15, margin:"14px 0"}}>One intelligence layer.<br/>Multiple global markets.</h2>
@@ -46,11 +60,5 @@ export default function Home() {
       </div>
     </section>
     <footer style={{color:"#69768c",fontSize:11,marginTop:28}}>KB Trader AI · Research and simulation platform · Not investment advice</footer>
-    <style>{`
-      .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
-      .panel{background:#111927;border:1px solid #273143;border-radius:17px;padding:20px}
-      .icon{width:42px;height:42px;border-radius:12px;background:#242443;color:#aa9cff;display:grid;place-items:center}
-      .pill{display:inline-flex;align-items:center;gap:7px;border:1px solid #354057;background:#182236;padding:8px 11px;border-radius:30px;font-size:11px;color:#c4cede}
-    `}</style>
   </main>;
 }

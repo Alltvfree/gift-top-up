@@ -3,6 +3,10 @@
 # Caddy obtains and renews HTTPS certificates automatically. The app ports stay bound to
 # 127.0.0.1; only 80/443 are public.
 services:
+  web:
+    environment:
+      TRUST_PROXY: "true"  # Caddy overwrites X-Forwarded-For with the real client address
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
