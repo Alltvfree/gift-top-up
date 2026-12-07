@@ -38,9 +38,10 @@ r=$(curl -s -m 5 "http://$API/health/ready"); echo "$r" | grep -q '"status":"rea
 wait_ready "http://$MKT/health/ready"
 r=$(curl -s -m 5 "http://$MKT/health/ready"); echo "$r" | grep -q '"status":"ready"' && ok "market service ready (live feed, fresh quotes, event bus)" || wr "market service not ready: $r"
 WEBP=$(env_get WEB_PORT); WEBP=${WEBP:-3000}
-wait_http "http://127.0.0.1:$WEBP/login"
-c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$WEBP/login"); [ "$c" = "200" ] && ok "web serves the sign-in page" || bad "web /login returned $c"
-c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$WEBP/api/quotes"); [ "$c" = "401" ] && ok "prices endpoint refuses anonymous requests" || bad "/api/quotes returned $c without sign-in (expected 401)"
+WEBH=$(env_get WEB_BIND); { [ -z "$WEBH" ] || [ "$WEBH" = "0.0.0.0" ]; } && WEBH=127.0.0.1   # the dashboard listens on WEB_BIND
+wait_http "http://$WEBH:$WEBP/login"
+c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://$WEBH:$WEBP/login"); [ "$c" = "200" ] && ok "web serves the sign-in page" || bad "web /login returned $c"
+c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://$WEBH:$WEBP/api/quotes"); [ "$c" = "401" ] && ok "prices endpoint refuses anonymous requests" || bad "/api/quotes returned $c without sign-in (expected 401)"
 docker compose exec -T api alembic current 2>/dev/null | grep -q "0003_sessions_mfa" && ok "database migrations at head (0003)" || bad "database migrations not at head"
 
 echo "Network exposure"
