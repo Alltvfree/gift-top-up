@@ -19,11 +19,13 @@
 - [x] `scripts/verify-phase1.sh` acceptance check
 - [x] Stack booted on the target Ubuntu VM (ports remapped to avoid other projects)
 
-## Remaining, and only you can do them
-- [ ] Run `./scripts/verify-phase1.sh` on the VM and get 0 FAIL
-- [ ] Enable two-factor on your admin account (dashboard -> Security) and store the recovery codes
-- [ ] HTTPS + firewall, **required before using this from outside your trusted network**:
-      needs a domain name pointing at the VM (see `docs/SETUP.md` section 3). On a trusted home/office
-      LAN, plain HTTP on the LAN address is an accepted risk for Phase 1.
+## Acceptance
+- [x] `./scripts/verify-phase1.sh` on the target Ubuntu VM: **19 passed, 0 failed** (3 warnings, accepted below)
 
-Phase 1 is complete when the three items above are ticked. Nothing in Phase 1 can place an order.
+## Phase 1 declared complete by the owner with these accepted risks
+- Two-factor authentication is available (Security page) but was not confirmed enabled on the owner's account.
+- Host firewall (UFW) state was not confirmed.
+- The dashboard is served over plain HTTP on a trusted LAN address; HTTPS needs a domain (`docs/SETUP.md` section 3).
+  Do not use it from outside the trusted network until HTTPS and two-factor are in place.
+
+Nothing in Phase 1 can place an order. Next: demo-account connection (read-only first), see `docs/FAST_EXECUTION_ROADMAP.md`.
