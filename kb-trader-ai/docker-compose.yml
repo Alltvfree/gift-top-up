@@ -50,11 +50,17 @@ services:
       MARKET_SYMBOLS: ${MARKET_SYMBOLS:-BTCUSDT,ETHUSDT}
       MARKET_WS_URL: ${MARKET_WS_URL:-wss://stream.binance.com:9443/stream}
       MARKET_MAX_QUOTE_AGE_MS: ${MARKET_MAX_QUOTE_AGE_MS:-2000}
+      TRADING_MODE: ${TRADING_MODE:-demo}
+      MT5_AGENTS: ${MT5_AGENTS:-}
+      MT5_HUB_PORT: "8200"
+      BINANCE_TESTNET_API_KEY: ${BINANCE_TESTNET_API_KEY:-}
+      BINANCE_TESTNET_API_SECRET: ${BINANCE_TESTNET_API_SECRET:-}
     depends_on:
       nats:
         condition: service_healthy
     ports:
       - "127.0.0.1:${MARKET_PORT:-8100}:8100"
+      - "${MT5_HUB_BIND:-127.0.0.1}:${MT5_HUB_PORT:-8200}:8200"  # agent connections only (authenticated)
     networks: [backend]
 
   api:

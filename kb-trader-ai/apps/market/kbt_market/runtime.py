@@ -37,19 +37,26 @@ class MarketRuntime:
                 self.dropped += 1
             self._q.put_nowait((utcnow(), time.perf_counter(), raw))
 
+    def ingest(self, q, t0: float | None = None) -> list[str]:
+        """Validate -> cache -> queue for publishing. Returns rejection reasons (empty = accepted)."""
+        t0 = time.perf_counter() if t0 is None else t0
+        reasons = self.cache.update(q)
+        if reasons:
+            return reasons
+        self.latency.add((time.perf_counter() - t0) * 1000)  # receive -> cached; the cache is the hot path
+        if self._pubq.full():
+            self._pubq.get_nowait()
+            self.publish_dropped += 1
+        self._pubq.put_nowait((subject_for(q), q.model_dump_json().encode()))
+        return []
+
     async def process_one(self) -> None:
         received_at, t0, raw = await self._q.get()
         q = self._normalize(raw, received_at)
         if q is None:
             self.unparsed += 1
             return
-        if self.cache.update(q):
-            return
-        self.latency.add((time.perf_counter() - t0) * 1000)  # receive -> cached; the cache is the hot path
-        if self._pubq.full():
-            self._pubq.get_nowait()
-            self.publish_dropped += 1
-        self._pubq.put_nowait((subject_for(q), q.model_dump_json().encode()))
+        self.ingest(q, t0)
 
     async def _publisher(self) -> None:
         """Persistence is asynchronous: a slow or down bus can never delay price updates."""

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import PricesPanel from "@/components/PricesPanel";
+import AccountsPanel from "@/components/AccountsPanel";
 import LogoutButton from "@/components/LogoutButton";
 import { COOKIE, currentUser } from "@/lib/server";
 import { Activity, BrainCircuit, ChartNoAxesCombined, ShieldCheck, Wallet, Radio, Server, LockKeyhole } from "lucide-react";
@@ -31,6 +32,7 @@ export default async function Home() {
       </div>
     </header>
     <PricesPanel />
+    <AccountsPanel />
     <section style={{background:"linear-gradient(120deg,#171d35,#111a29 65%,#142b2b)", border:"1px solid #29344a", borderRadius:22, padding:"30px", marginBottom:24}}>
       <div style={{color:"#a99cff", fontSize:12, fontWeight:700, letterSpacing:2}}>TRADING INTELLIGENCE PLATFORM</div>
       <h2 style={{fontSize:34, maxWidth:650, lineHeight:1.15, margin:"14px 0"}}>One intelligence layer.<br/>Multiple global markets.</h2>
@@ -57,7 +59,7 @@ export default async function Home() {
     <section className="panel" style={{marginTop:24}}>
       <div style={{display:"flex",alignItems:"center",gap:10}}><Wallet size={18}/><h3 style={{margin:0}}>System status</h3></div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:16,marginTop:20}}>
-        {[["Environment","Development"],["Trading mode","Demo / Paper"],["Live execution","Disabled"],["Crypto futures","Disabled"],["Broker connections","Not configured"]].map(([k,v])=><div key={k}><div style={{color:"#8793a8",fontSize:11}}>{k}</div><div style={{fontWeight:600,marginTop:6}}>{v}</div></div>)}
+        {[["Environment","Development"],["Trading mode","Demo / Paper"],["Live execution","Disabled"],["Crypto futures","Disabled"],["Broker connections","Demo, read-only"]].map(([k,v])=><div key={k}><div style={{color:"#8793a8",fontSize:11}}>{k}</div><div style={{fontWeight:600,marginTop:6}}>{v}</div></div>)}
       </div>
     </section>
     <footer style={{color:"#69768c",fontSize:11,marginTop:28}}>KB Trader AI · Research and simulation platform · Not investment advice</footer>

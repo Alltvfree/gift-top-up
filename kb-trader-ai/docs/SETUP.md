@@ -85,6 +85,9 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 ./scripts/verify-phase1.sh     # read-only; prints PASS / WARN / FAIL for config, containers, services, exposure
 ```
 
+### Connect demo accounts
+MT5 demo (Windows agent) and the Binance Spot Testnet: see `docs/DEMO_ACCOUNTS.md`. Read-only; no orders.
+
 ## 3. Deploy on the Ubuntu server (HTTPS)
 
 1. **Firewall** — expose only SSH and web:

@@ -77,7 +77,7 @@ export default function PricesPanel() {
             <article key={`${q.venue}:${q.instrument_id}`} className={`quote ${fresh ? "" : "stale"}`}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                 <strong>{q.instrument_id}</strong>
-                <span className="muted small">{q.venue} · spot</span>
+                <span className="muted small">{q.venue.startsWith("mt5:") ? "MT5 demo" : `${q.venue} · spot`}</span>
               </div>
               <div className="muted small" style={{ marginBottom: -4 }}>Bid</div>
               <div className={`big ${fresh ? dir[q.instrument_id] ?? "" : ""}`}>{fmt(q.bid)}</div>

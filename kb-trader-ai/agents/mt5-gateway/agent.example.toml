@@ -1,0 +1,15 @@
+# Copy to agent.toml and edit. This file holds the agent secret, so keep it private.
+# It does NOT contain your MT5 login or password: the agent attaches to the MetaTrader 5 terminal
+# you have already logged in to (with your DEMO account).
+
+hub_url   = "ws://172.17.205.188:8200/agent/ws"   # your Ubuntu VM (wss:// once HTTPS is set up)
+agent_id  = "mt5-demo-1"                          # must match the id printed by add-mt5-agent.sh
+secret    = "PASTE_THE_SECRET_PRINTED_BY_add-mt5-agent.sh"
+broker    = "MyBroker Demo"                       # free-text label shown on the dashboard
+
+# Canonical name on the dashboard = broker symbol. Brokers add suffixes (XAUUSD.m, EURUSD#, GOLD...),
+# so list the exact names shown in your terminal's Market Watch.
+[symbols]
+XAUUSD = "XAUUSD"
+EURUSD = "EURUSD"
+GBPUSD = "GBPUSD"

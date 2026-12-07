@@ -14,3 +14,7 @@ coverage/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# MT5 agent config holds the agent secret
+agent.toml
+*.toml.local

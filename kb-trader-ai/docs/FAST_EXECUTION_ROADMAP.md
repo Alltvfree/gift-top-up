@@ -23,5 +23,5 @@ Do not prematurely rewrite everything in Rust. Start with Python for orchestrati
 
 ## Status
 - **F1 (partial):** canonical `Quote` contract (Decimal-safe, schema v1), NATS JetStream stream `MARKET`, in-memory quote cache with fail-closed freshness, data-quality validation (crossed/non-positive/out-of-order/sequence regression), feed health + p50/p95/p99 receive-to-cache latency, deterministic replay test. Persistence is off the price path (own bounded queue, no per-message disk ack): a 4,000 msg/s burst against real JetStream gives 0 drops and p95 1.1 ms receive-to-cache. Still open: `Trade`, `OrderBookSnapshot/Delta`, `Candle` contracts and a durable-consumer replay tool.
-- **F2 (partial):** Binance spot public `bookTicker` adapter (BTC/USDT, ETH/USDT). Still open: paper broker/adapter, exchange demo orders, MT5 Windows gateway agent.
+- **F2 (mostly done, read-only):** Binance spot public `bookTicker` adapter (BTC/USDT, ETH/USDT); MT5 gateway hub + Windows agent (demo accounts only, heartbeat, account state, positions, ticks into the quote pipeline); Binance Spot Testnet account status. Nothing can place orders. Still open: exchange/MT5 demo order submission (needs F4 risk authority + order state machine first), paper broker.
 - F3 onward: not started.
