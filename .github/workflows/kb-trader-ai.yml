@@ -1,0 +1,25 @@
+name: kb-trader-ai
+on:
+  push:
+    paths: ["kb-trader-ai/**", ".github/workflows/kb-trader-ai.yml"]
+  pull_request:
+    paths: ["kb-trader-ai/**", ".github/workflows/kb-trader-ai.yml"]
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: kb-trader-ai/apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: kb-trader-ai/apps/api/requirements*.txt }
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -q
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: kb-trader-ai/apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: kb-trader-ai/apps/web/package-lock.json }
+      - run: npm ci
+      - run: npm run build
