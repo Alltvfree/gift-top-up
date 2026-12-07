@@ -1,0 +1,21 @@
+# Use together with the base file:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+# Caddy obtains and renews HTTPS certificates automatically. The app ports stay bound to
+# 127.0.0.1; only 80/443 are public.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web, api]
+    networks: [backend]
+
+volumes:
+  caddy_data:
+  caddy_config:

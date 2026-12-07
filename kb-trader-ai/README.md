@@ -15,16 +15,19 @@ Self-hosted multi-market AI trading platform. Phase 1 is infrastructure only.
 - FastAPI backend
 - PostgreSQL (source of truth)
 - Redis (cache/queues foundation)
+- NATS JetStream (durable market-event bus) and a market-data service (Binance public quotes)
 - Docker Compose
 - Alembic migrations
 - Argon2id password hashing and JWT access tokens
+
+**Full setup guide (local, Ubuntu + HTTPS, accounts/keys): `docs/SETUP.md`.**
 
 ## Quick start
 1. Copy `.env.example` to `.env`.
 2. Replace every `CHANGE_ME` value with a long random secret (e.g. `openssl rand -base64 48`). The API refuses to start with a short or placeholder `JWT_SECRET`. Compose builds `DATABASE_URL` itself from the `POSTGRES_*` values.
 3. Run `docker compose up --build -d`.
 4. Open `http://localhost:3000`.
-5. API health: `http://localhost:8000/health/live` and `/health/ready` (checks Postgres and Redis).
+5. API health: `http://localhost:8000/health/live` and `/health/ready` (checks Postgres and Redis). Market service: `http://localhost:8100/health/ready`, `/quotes`, `/stats`.
 6. Create the administrator: the **first** `POST /auth/register` becomes admin; after that registration requires an admin token. Then `POST /auth/login` and `GET /auth/me`.
    API docs (`/docs`) are only served when `APP_ENV=development`.
 

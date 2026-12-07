@@ -1,0 +1,8 @@
+{"stream":"btcusdt@bookTicker","data":{"u":400900217,"s":"BTCUSDT","b":"97000.10","B":"1.25000000","a":"97000.11","A":"0.80000000"}}
+{"stream":"ethusdt@bookTicker","data":{"u":9001,"s":"ETHUSDT","b":"3600.50","B":"12.0","a":"3600.51","A":"4.5"}}
+{"stream":"btcusdt@bookTicker","data":{"u":400900230,"s":"BTCUSDT","b":"97000.12","B":"0.90","a":"97000.13","A":"1.10"}}
+{"stream":"btcusdt@bookTicker","data":{"u":400900100,"s":"BTCUSDT","b":"96999.00","B":"0.90","a":"96999.01","A":"1.10"}}
+{"stream":"btcusdt@bookTicker","data":{"u":400900300,"s":"BTCUSDT","b":"97001.50","B":"0.90","a":"97001.00","A":"1.10"}}
+{"result":null,"id":1}
+not json at all
+{"stream":"ethusdt@bookTicker","data":{"u":9002,"s":"ETHUSDT","b":"0","B":"1","a":"3600.60","A":"1"}}
