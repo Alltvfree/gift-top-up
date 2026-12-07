@@ -8,8 +8,13 @@ type Payload = { marketUp: boolean; quotes: Quote[]; busConnected: boolean | nul
                  feed: { connected: boolean; reconnects: number; last_error: string | null } | null;
                  latency: { count: number; p50_ms?: number; p95_ms?: number; p99_ms?: number } | null };
 
-// Prices stay strings end to end (no float rounding); this only groups digits for reading.
-const fmt = (s: string) => { const [i, d] = s.split("."); return i.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (d ? "." + d : ""); };
+// Prices stay strings end to end (no float rounding). Display only: group digits and drop trailing
+// zeros ("47762.18000000" -> "47,762.18"), keeping at least 2 decimals.
+const fmt = (s: string) => {
+  const [i, d = ""] = s.split(".");
+  const dec = d.replace(/0+$/, "").padEnd(2, "0");
+  return i.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + dec;
+};
 
 export default function PricesPanel() {
   const [data, setData] = useState<Payload | null>(null);
@@ -78,7 +83,7 @@ export default function PricesPanel() {
               <div className={`big ${fresh ? dir[q.instrument_id] ?? "" : ""}`}>{fmt(q.bid)}</div>
               <div className="rows">
                 <span><span className="muted">Ask</span> {fmt(q.ask)}</span>
-                <span><span className="muted">Spread</span> {q.spread}</span>
+                <span><span className="muted">Spread</span> {fmt(q.spread)}</span>
               </div>
               <div className="muted small">{fresh ? `updated ${Math.round(q.age_ms)} ms ago` : "STALE: not tradable"}</div>
             </article>

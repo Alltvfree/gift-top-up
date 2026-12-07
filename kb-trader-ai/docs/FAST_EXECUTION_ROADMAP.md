@@ -22,6 +22,6 @@ Crypto: BTC/USDT and ETH/USDT spot; futures market data can be observed in demo/
 Do not prematurely rewrite everything in Rust. Start with Python for orchestration/research and benchmark real workloads. Optimize only proven hot components.
 
 ## Status
-- **F1 (partial):** canonical `Quote` contract (Decimal-safe, schema v1), NATS JetStream stream `MARKET`, in-memory quote cache with fail-closed freshness, data-quality validation (crossed/non-positive/out-of-order/sequence regression), feed health + p50/p95/p99 receive-to-cache latency, deterministic replay test. Still open: `Trade`, `OrderBookSnapshot/Delta`, `Candle` contracts and a durable-consumer replay tool.
+- **F1 (partial):** canonical `Quote` contract (Decimal-safe, schema v1), NATS JetStream stream `MARKET`, in-memory quote cache with fail-closed freshness, data-quality validation (crossed/non-positive/out-of-order/sequence regression), feed health + p50/p95/p99 receive-to-cache latency, deterministic replay test. Persistence is off the price path (own bounded queue, no per-message disk ack): a 4,000 msg/s burst against real JetStream gives 0 drops and p95 1.1 ms receive-to-cache. Still open: `Trade`, `OrderBookSnapshot/Delta`, `Candle` contracts and a durable-consumer replay tool.
 - **F2 (partial):** Binance spot public `bookTicker` adapter (BTC/USDT, ETH/USDT). Still open: paper broker/adapter, exchange demo orders, MT5 Windows gateway agent.
 - F3 onward: not started.

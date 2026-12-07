@@ -1,7 +1,7 @@
 """Feed -> bounded queue -> normalise -> validate/cache -> publish.
 
 The reader never blocks on processing: if the queue is full the OLDEST frame is dropped
-and counted (stale quotes are worthless). Bus failures never stop the cache updating.
+and counted (stale quotes are worthless). Publishing runs on its own bounded queue, so bus slowness or failure never stops the cache updating.
 """
 import asyncio
 import logging
@@ -21,6 +21,8 @@ class MarketRuntime:
                  bus: Bus, queue_size: int = 1000):
         self._messages, self._normalize, self.cache, self.bus = messages, normalize, cache, bus
         self._q: asyncio.Queue = asyncio.Queue(maxsize=queue_size)
+        self._pubq: asyncio.Queue = asyncio.Queue(maxsize=10_000)
+        self.publish_dropped = 0
         self.received = self.dropped = self.unparsed = self.publish_errors = self.published = 0
         self.latency = LatencyTracker()  # receive -> cached (+ serialised), ms
         self.last_frame_monotonic: Optional[float] = None
@@ -43,14 +45,23 @@ class MarketRuntime:
             return
         if self.cache.update(q):
             return
-        payload = q.model_dump_json().encode()
-        self.latency.add((time.perf_counter() - t0) * 1000)
-        try:
-            await self.bus.publish(subject_for(q), payload)
-            self.published += 1
-        except Exception as e:
-            self.publish_errors += 1
-            log.warning("publish failed: %s", e)
+        self.latency.add((time.perf_counter() - t0) * 1000)  # receive -> cached; the cache is the hot path
+        if self._pubq.full():
+            self._pubq.get_nowait()
+            self.publish_dropped += 1
+        self._pubq.put_nowait((subject_for(q), q.model_dump_json().encode()))
+
+    async def _publisher(self) -> None:
+        """Persistence is asynchronous: a slow or down bus can never delay price updates."""
+        while True:
+            subject, payload = await self._pubq.get()
+            try:
+                await self.bus.publish(subject, payload)
+                self.published += 1
+            except Exception as e:
+                self.publish_errors += 1
+                if self.publish_errors % 1000 == 1:
+                    log.warning("publish failed (%d so far): %s", self.publish_errors, e)
 
     async def _processor(self) -> None:
         while True:
@@ -58,7 +69,8 @@ class MarketRuntime:
 
     def start(self) -> None:
         self._tasks = [asyncio.create_task(self._reader(), name="reader"),
-                       asyncio.create_task(self._processor(), name="processor")]
+                       asyncio.create_task(self._processor(), name="processor"),
+                       asyncio.create_task(self._publisher(), name="publisher")]
 
     async def stop(self) -> None:
         for t in self._tasks:
@@ -70,5 +82,6 @@ class MarketRuntime:
             "received": self.received, "published": self.published, "dropped_stale": self.dropped,
             "unparsed": self.unparsed, "publish_errors": self.publish_errors,
             "accepted": self.cache.accepted, "rejected": dict(self.cache.rejected),
-            "queue_depth": self._q.qsize(), "receive_to_cache_latency": self.latency.summary(),
+            "queue_depth": self._q.qsize(),
+            "publish_dropped": self.publish_dropped, "publish_queue_depth": self._pubq.qsize(), "receive_to_cache_latency": self.latency.summary(),
         }

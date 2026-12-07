@@ -17,8 +17,8 @@ def client(monkeypatch):
     class DeadBus:
         connected = False
 
-        async def start(self):
-            raise ConnectionError("no nats")
+        async def run_until_ready(self):
+            await __import__("asyncio").sleep(3600)
 
         async def publish(self, *a):
             raise ConnectionError

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Optional, Protocol
 
@@ -30,10 +31,22 @@ class NatsBus:
         self.url, self.max_age_s, self.max_bytes = url, max_age_s, max_bytes
         self._nc = None
         self._js = None
+        self._ready = False
 
     @property
     def connected(self) -> bool:
-        return bool(self._nc and self._nc.is_connected and self._js)
+        return bool(self._ready and self._nc and self._nc.is_connected)
+
+    async def run_until_ready(self) -> None:
+        """Keep trying until NATS is reachable and the stream exists (NATS may start after us)."""
+        delay = 1.0
+        while not self._ready:
+            try:
+                await self.start()
+            except Exception as e:
+                log.warning("NATS not ready (%s); retrying in %.0fs", e, delay)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 15.0)
 
     async def start(self) -> None:
         import nats
@@ -53,11 +66,15 @@ class NatsBus:
             await self._js.add_stream(cfg)
         except Exception:
             await self._js.update_stream(cfg)
+        self._ready = True
 
     async def publish(self, subject: str, payload: bytes) -> None:
         if not self.connected:
             raise ConnectionError("NATS not connected")
-        await self._js.publish(subject, payload, timeout=1.0)
+        # Plain publish: the MARKET stream captures every md.> subject on the server, so messages are
+        # still persisted, but we never wait for a per-message disk acknowledgement (that capped
+        # throughput at ~1/fsync-latency and made the feed fall behind).
+        await self._nc.publish(subject, payload)
 
     async def close(self) -> None:
         if self._nc:

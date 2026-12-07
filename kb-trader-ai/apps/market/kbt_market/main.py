@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -21,10 +22,7 @@ MAX_AGE_MS = int(os.getenv("MARKET_MAX_QUOTE_AGE_MS", "2000"))
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     bus = NatsBus(NATS_URL)
-    try:
-        await bus.start()
-    except Exception as e:  # the cache must still work if the bus is down; /health/ready reports it
-        log.error("NATS unavailable at startup: %s", e)
+    bus_task = asyncio.create_task(bus.run_until_ready())  # cache works meanwhile; /health/ready reports it
     source = BinanceWsSource(WS_URL, SYMBOLS)
     cache = QuoteCache(max_age_ms=MAX_AGE_MS)
     runtime = MarketRuntime(source.messages, normalize, cache, bus)
@@ -32,6 +30,8 @@ async def lifespan(app: FastAPI):
     app.state.source, app.state.cache, app.state.runtime, app.state.bus = source, cache, runtime, bus
     yield
     await runtime.stop()
+    bus_task.cancel()
+    await asyncio.gather(bus_task, return_exceptions=True)
     await bus.close()
 
 

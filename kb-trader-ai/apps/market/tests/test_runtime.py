@@ -61,3 +61,26 @@ async def test_full_queue_drops_oldest_not_newest():
         await rt.process_one()
     assert rt.cache.latest("binance", "BTC/USDT").sequence == 9  # newest survived
     await rt.stop()
+
+
+class SlowBus:
+    connected = True
+
+    def __init__(self):
+        self.n = 0
+
+    async def publish(self, subject, payload):
+        await asyncio.sleep(0.01)  # a bus (or disk) that takes 10 ms per message
+        self.n += 1
+
+
+async def test_slow_bus_never_slows_the_price_path():
+    frames = [f'{{"data":{{"u":{i},"s":"BTCUSDT","b":"{100 + i}","a":"{101 + i}"}}}}' for i in range(300)]
+    rt = make(frames, SlowBus(), queue_size=1000)
+    rt.start()
+    await asyncio.sleep(0.3)  # far less than 300 x 10 ms = 3 s of publishing
+    s = rt.stats()
+    await rt.stop()
+    assert s["accepted"] == 300 and s["dropped_stale"] == 0  # every quote reached the cache, none dropped
+    assert rt.cache.latest("binance", "BTC/USDT").sequence == 299
+    assert s["published"] < 300  # the bus is still catching up in the background
